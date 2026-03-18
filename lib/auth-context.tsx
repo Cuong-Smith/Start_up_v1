@@ -42,46 +42,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const clearError = () => setError(null);
 
   const login = async (email: string, password: string) => {
-    setIsLoading(true);
-    setError(null);
+  setIsLoading(true);
+  setError(null);
 
-    // Validation
-    if (!email || !password) {
-      setError('Email and password are required');
-      setIsLoading(false);
+  if (!email || !password) {
+    setError('Email and password are required');
+    setIsLoading(false);
+    return;
+  }
+
+  if (!validateEmail(email)) {
+    setError('Please enter a valid email address');
+    setIsLoading(false);
+    return;
+  }
+
+  if (!validatePassword(password)) {
+    setError('Password must be at least 6 characters');
+    setIsLoading(false);
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email, password }),
+      credentials: 'include',
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      setError(data?.message || 'Login failed. Please try again.');
       return;
     }
 
-    if (!validateEmail(email)) {
-      setError('Please enter a valid email address');
-      setIsLoading(false);
-      return;
-    }
-
-    if (!validatePassword(password)) {
-      setError('Password must be at least 6 characters');
-      setIsLoading(false);
-      return;
-    }
-
-    // Simulate API call
-    try {
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      setUser({
-        id: `user_${Date.now()}`,
-        email,
-        name: email.split('@')[0],
-        plan: 'free',
-        uploadsRemaining: 2,
-        provider: 'email',
-      });
-    } catch (err) {
-      setError('Login failed. Please try again.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    setUser({
+      id: data.user.id,
+      email: data.user.email,
+      name: data.user.name,
+      plan: data.user.plan,
+      uploadsRemaining: data.user.uploadsRemaining,
+      provider: data.user.provider ?? 'email',
+    });
+  } catch (err) {
+    setError('Login failed. Please try again.');
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   const loginWithOAuth = async (email: string, provider: 'google' | 'github') => {
     setIsLoading(true);
